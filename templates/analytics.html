@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header"><h1><i class="fas fa-chart-pie"></i> Advanced Analytics</h1></div>
+
+<div class="grid-2">
+    <div class="card"><h3>Risk Segmentation</h3><div class="chart-wrap"><canvas id="riskBar"></canvas></div></div>
+    <div class="card"><h3>Churn by Contract</h3><div class="chart-wrap"><canvas id="contractChart"></canvas></div></div>
+</div>
+<div class="grid-2">
+    <div class="card"><h3>Churn by Gender</h3><div class="chart-wrap"><canvas id="genderChart"></canvas></div></div>
+    <div class="card"><h3>Churn by Tenure</h3><div class="chart-wrap"><canvas id="tenureChart"></canvas></div></div>
+</div>
+<div class="card">
+    <h3><i class="fas fa-ranking-star"></i> Feature Importance (Original Model)</h3>
+    <div class="chart-wrap-lg"><canvas id="importanceChart"></canvas></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    
+const chartOpts = {responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#94a3b8"}}},scales:{x:{ticks:{color:"#94a3b8"},grid:{display:false}},y:{ticks:{color:"#94a3b8"},grid:{color:"#1e293b"}}}};
+fetch("/api/analytics-data").then(r=>r.json()).then(d=>{
+    alert("Importance Count = " + d.importance.length);
+    if(d.error) return;
+    new Chart(document.getElementById("riskBar"),{type:"bar",data:{labels:["High","Medium","Low"],datasets:[{data:[d.risk.high,d.risk.medium,d.risk.low],backgroundColor:["#dc2626","#f59e0b","#16a34a"],borderRadius:8}]},options:{...chartOpts,plugins:{legend:{display:false}}}});
+    if(d.contracts.length) new Chart(document.getElementById("contractChart"),{type:"bar",data:{labels:d.contracts.map(c=>c.label),datasets:[{label:"Total",data:d.contracts.map(c=>c.total),backgroundColor:"#3b82f6",borderRadius:8},{label:"Churned",data:d.contracts.map(c=>c.churned),backgroundColor:"#dc2626",borderRadius:8}]},options:chartOpts});
+    if(d.genders.length) new Chart(document.getElementById("genderChart"),{type:"bar",data:{labels:d.genders.map(g=>g.label),datasets:[{label:"Total",data:d.genders.map(g=>g.total),backgroundColor:"#8b5cf6",borderRadius:8},{label:"Churned",data:d.genders.map(g=>g.churned),backgroundColor:"#ec4899",borderRadius:8}]},options:chartOpts});
+    if(d.tenure.length) new Chart(document.getElementById("tenureChart"),{type:"bar",data:{labels:d.tenure.map(t=>t.label+" mo"),datasets:[{label:"Total",data:d.tenure.map(t=>t.total),backgroundColor:"#06b6d4",borderRadius:8},{label:"Churned",data:d.tenure.map(t=>t.churned),backgroundColor:"#f97316",borderRadius:8}]},options:chartOpts});
+   if(d.importance.length)
+    new Chart(document.getElementById("importanceChart"),{
+        type:"bar",
+        data:{
+            labels:d.importance.map(i => String(i.feature)),
+            datasets:[{
+                label:"Importance Score",
+                data:d.importance.map(i => Number(i.score)),
+                backgroundColor:"#3b82f6",
+                borderRadius:8
+            }]
+        },
+        options:{
+            responsive:true,
+            maintainAspectRatio:false,
+            indexAxis:"y"
+        }
+    });
+});
+
+
+</script>
+
+{% endblock %}

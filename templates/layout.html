@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Churn Prediction — Customer Churn Intelligence{% endblock %}</title>
+    <meta name="description" content="Churn Prediction — premium customer churn prediction & business decision platform">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath fill='white' d='M32 12l16 6v12c0 11-7 19-16 22-9-3-16-11-16-22V18l16-6z'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    <script>
+        // Apply stored theme ASAP to prevent flash
+        (function () {
+            const t = localStorage.getItem('cg-theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+            if (localStorage.getItem('cg-sidebar') === 'collapsed') {
+                document.documentElement.classList.add('pre-collapsed');
+            }
+        })();
+    </script>
+    <style>html.pre-collapsed body { /* avoids initial flicker */ }</style>
+</head>
+<body>
+    {% set current = request.path %}
+    {% set nav_items = [
+        ('/dashboard', 'fa-chart-line', 'Dashboard', ['user','analyst','admin']),
+        ('/prediction','fa-brain', 'Predict',   ['user','analyst','admin']),
+        ('/history',   'fa-clock-rotate-left', 'History', ['user','analyst','admin']),
+        ('/alerts',    'fa-bell', 'Alerts', ['user','analyst','admin']),
+        ('/analytics', 'fa-chart-pie', 'Analytics', ['analyst','admin']),
+        ('/explainability','fa-lightbulb','Explainability', ['analyst','admin']),
+        ('/model-comparison','fa-scale-balanced','Models', ['admin']),
+        ('/retrain',   'fa-rotate', 'Retrain', ['admin']),
+        ('/users',     'fa-users-gear', 'Users', ['admin'])
+    ] %}
+    {% set role = session.get('role', 'user') %}
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-shield-halved"></i>
+            <span>ChurnGuard</span>
+        </div>
+        <nav>
+            {% for url, icon, label, roles in nav_items %}
+                {% if role in roles %}
+                <a href="{{ url }}" class="nav-link {% if current.startswith(url) %}active{% endif %}" title="{{ label }}">
+                    <i class="fas {{ icon }}"></i>
+                    <span>{{ label }}</span>
+                </a>
+                {% endif %}
+            {% endfor %}
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <i class="fas fa-user-circle"></i>
+                <div>
+                    <span class="user-name">{{ session.get('full_name', 'User') }}</span>
+                    <span class="user-role">{{ session.get('role', 'user') | upper }}</span>
+                </div>
+            </div>
+            <a href="/logout" class="logout-btn"><i class="fas fa-right-from-bracket"></i> <span>Logout</span></a>
+        </div>
+    </aside>
+
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="topbar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                <i class="fas fa-bars"></i>
+            </button>
+            <nav class="breadcrumbs" aria-label="breadcrumb">
+                <a href="/dashboard"><i class="fas fa-house"></i></a>
+                {% set seg = current.strip('/').split('/') %}
+                {% for s in seg %}
+                    {% if s %}
+                        <span class="crumb-sep"><i class="fas fa-chevron-right"></i></span>
+                        {% if loop.last %}
+                            <span class="crumb-current">{{ s.replace('-', ' ').replace('_',' ') | title }}</span>
+                        {% else %}
+                            <a href="/{{ s }}">{{ s.replace('-', ' ') | title }}</a>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+                <i class="fas fa-moon"></i>
+            </button>
+            <div class="profile-menu" id="profileMenu">
+                <button class="profile-trigger" aria-label="Profile">
+                    <span class="profile-avatar">{{ (session.get('full_name','User')[0] | upper) }}</span>
+                    <span>{{ session.get('full_name', 'User') }}</span>
+                    <i class="fas fa-chevron-down" style="font-size:.7rem;color:var(--text-soft)"></i>
+                </button>
+                <div class="profile-dropdown" role="menu">
+                    <div class="pd-header">
+                        <div class="pd-name">{{ session.get('full_name', 'User') }}</div>
+                        <div class="pd-role">{{ session.get('role', 'user') }}</div>
+                    </div>
+                    <a href="/dashboard"><i class="fas fa-gauge-high"></i> Dashboard</a>
+                    <a href="/prediction"><i class="fas fa-brain"></i> New Prediction</a>
+                    <a href="/history"><i class="fas fa-clock-rotate-left"></i> My History</a>
+                    <a href="/logout" class="pd-danger"><i class="fas fa-right-from-bracket"></i> Sign out</a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="flash-msg {{ category }}">
+                    <i class="fas fa-{{ 'check-circle' if category == 'success' else 'exclamation-triangle' }}"></i>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+    (function () {
+        // ---------- Sidebar collapse ----------
+        const body = document.body;
+        const html = document.documentElement;
+        if (html.classList.contains('pre-collapsed')) {
+            body.classList.add('sidebar-collapsed');
+            html.classList.remove('pre-collapsed');
+        }
+        const isMobile = () => window.matchMedia('(max-width: 900px)').matches;
+        document.getElementById('sidebarToggle').addEventListener('click', () => {
+            if (isMobile()) {
+                body.classList.toggle('sidebar-open');
+            } else {
+                body.classList.toggle('sidebar-collapsed');
+                localStorage.setItem('cg-sidebar', body.classList.contains('sidebar-collapsed') ? 'collapsed' : 'expanded');
+            }
+        });
+
+        // ---------- Theme toggle ----------
+        const themeBtn = document.getElementById('themeToggle');
+        const setIcon = () => {
+            const dark = html.getAttribute('data-theme') === 'dark';
+            themeBtn.innerHTML = dark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        };
+        setIcon();
+        themeBtn.addEventListener('click', () => {
+            const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('cg-theme', next);
+            setIcon();
+        });
+
+        // ---------- Profile dropdown ----------
+        const pm = document.getElementById('profileMenu');
+        pm.querySelector('.profile-trigger').addEventListener('click', (e) => {
+            e.stopPropagation(); pm.classList.toggle('open');
+        });
+        document.addEventListener('click', () => pm.classList.remove('open'));
+
+        // ---------- Button ripple ----------
+        document.addEventListener('pointerdown', (e) => {
+            const btn = e.target.closest('.btn');
+            if (!btn) return;
+            const r = btn.getBoundingClientRect();
+            btn.style.setProperty('--rx', ((e.clientX - r.left) / r.width * 100) + '%');
+            btn.style.setProperty('--ry', ((e.clientY - r.top) / r.height * 100) + '%');
+        });
+
+        // ---------- Reveal on scroll ----------
+        const reveal = (el) => el.classList.add('in');
+        const obs = new IntersectionObserver((entries) => {
+            entries.forEach(en => { if (en.isIntersecting) { reveal(en.target); obs.unobserve(en.target); } });
+        }, { threshold: 0.08 });
+        document.querySelectorAll('.card, .kpi-card, .insight-card').forEach((el, i) => {
+            el.classList.add('reveal'); el.style.transitionDelay = (i * 30) + 'ms'; obs.observe(el);
+        });
+
+        // ---------- Auto-enhance data tables (search + sort + pagination) ----------
+        document.querySelectorAll('.data-table').forEach((table, idx) => {
+            const card = table.closest('.card') || table.parentElement;
+            const tbody = table.tBodies[0];
+            if (!tbody || tbody.rows.length === 0) return;
+
+            // Toolbar
+            const toolbar = document.createElement('div');
+            toolbar.className = 'table-toolbar';
+            toolbar.innerHTML = `
+                <input type="search" placeholder="🔍  Search..." aria-label="Search">
+                <select aria-label="Filter by risk">
+                    <option value="">All risks</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+                <span class="spacer"></span>
+                <span class="text-small" data-count></span>
+            `;
+            const container = table.closest('.table-container');
+            (container || table).parentNode.insertBefore(toolbar, container || table);
+
+            // Sortable headers
+            Array.from(table.tHead?.rows[0]?.cells || []).forEach((th, i) => {
+                if (!th.textContent.trim()) return;
+                th.dataset.sort = 'none';
+                th.innerHTML += ' <span class="sort-ind">↕</span>';
+                th.addEventListener('click', () => {
+                    const dir = th.dataset.sort === 'asc' ? 'desc' : 'asc';
+                    Array.from(table.tHead.rows[0].cells).forEach(h => h.dataset.sort = 'none');
+                    th.dataset.sort = dir;
+                    const rows = Array.from(tbody.rows);
+                    rows.sort((a, b) => {
+                        const av = (a.cells[i]?.innerText || '').trim();
+                        const bv = (b.cells[i]?.innerText || '').trim();
+                        const an = parseFloat(av.replace(/[^0-9.\-]/g, ''));
+                        const bn = parseFloat(bv.replace(/[^0-9.\-]/g, ''));
+                        const cmp = (!isNaN(an) && !isNaN(bn)) ? (an - bn) : av.localeCompare(bv);
+                        return dir === 'asc' ? cmp : -cmp;
+                    });
+                    rows.forEach(r => tbody.appendChild(r));
+                    apply();
+                });
+            });
+
+            // Pagination
+            const pag = document.createElement('div');
+            pag.className = 'pagination';
+            (container || table).parentNode.appendChild(pag);
+            const pageSize = 10;
+            let page = 1;
+            const allRows = Array.from(tbody.rows);
+
+            const filterRows = () => {
+                const q = (toolbar.querySelector('input').value || '').toLowerCase();
+                const risk = toolbar.querySelector('select').value;
+                return allRows.filter(r => {
+                    const text = r.innerText.toLowerCase();
+                    if (q && !text.includes(q)) return false;
+                    if (risk) {
+                        const badge = r.querySelector('.badge');
+                        if (!badge) return false;
+                        if (!badge.classList.contains('badge-' + risk)) return false;
+                    }
+                    return true;
+                });
+            };
+
+            const apply = () => {
+                const filtered = filterRows();
+                const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+                if (page > totalPages) page = totalPages;
+                allRows.forEach(r => r.style.display = 'none');
+                filtered.slice((page - 1) * pageSize, page * pageSize).forEach(r => r.style.display = '');
+                toolbar.querySelector('[data-count]').textContent =
+                    `${filtered.length} of ${allRows.length} rows`;
+                // pagination buttons
+                pag.innerHTML = '';
+                const mk = (lbl, p, dis, act) => {
+                    const b = document.createElement('button');
+                    b.innerHTML = lbl;
+                    if (dis) b.disabled = true;
+                    if (act) b.classList.add('active');
+                    b.addEventListener('click', () => { page = p; apply(); });
+                    return b;
+                };
+                pag.appendChild(mk('<i class="fas fa-chevron-left"></i>', page - 1, page === 1));
+                const max = Math.min(totalPages, 7);
+                let start = Math.max(1, page - 3);
+                let end = Math.min(totalPages, start + max - 1);
+                start = Math.max(1, end - max + 1);
+                for (let p = start; p <= end; p++) pag.appendChild(mk(String(p), p, false, p === page));
+                pag.appendChild(mk('<i class="fas fa-chevron-right"></i>', page + 1, page === totalPages));
+            };
+            toolbar.querySelector('input').addEventListener('input', () => { page = 1; apply(); });
+            toolbar.querySelector('select').addEventListener('change', () => { page = 1; apply(); });
+            apply();
+        });
+
+        // ---------- Animate prediction risk meter on load ----------
+        document.querySelectorAll('[data-risk-fill]').forEach(el => {
+            const v = Math.max(0, Math.min(100, parseFloat(el.dataset.riskFill) || 0));
+            requestAnimationFrame(() => { el.style.width = v + '%'; });
+        });
+
+        // ---------- KPI count-up ----------
+        const animateNum = (el) => {
+            const raw = el.textContent.trim();
+            const m = raw.match(/^([^\d\-]*)([\-\d.,]+)(.*)$/);
+            if (!m) return;
+            const prefix = m[1], suffix = m[3];
+            const target = parseFloat(m[2].replace(/,/g, '')) || 0;
+            const dur = 900; const start = performance.now();
+            const fmt = (n) => Number.isInteger(target) ? Math.round(n).toLocaleString() : n.toFixed(2);
+            const tick = (t) => {
+                const p = Math.min(1, (t - start) / dur);
+                const eased = 1 - Math.pow(1 - p, 3);
+                el.textContent = prefix + fmt(target * eased) + suffix;
+                if (p < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        };
+        // Watch for KPI cards being injected by dashboard JS, then animate values
+        const kpiObserver = new MutationObserver(() => {
+            document.querySelectorAll('.kpi-value:not([data-animated])').forEach(el => {
+                el.setAttribute('data-animated', '1'); animateNum(el);
+            });
+        });
+        const kpi = document.getElementById('kpi-grid');
+        if (kpi) kpiObserver.observe(kpi, { childList: true, subtree: true });
+    })();
+    </script>
+</body>
+</html>

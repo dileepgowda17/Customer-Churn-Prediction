@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header"><h1><i class="fas fa-bell"></i> High Risk Alerts</h1></div>
+<div class="card">
+    <div id="alerts-container"><p class="loading"><i class="fas fa-spinner fa-spin"></i> Loading alerts...</p></div>
+</div>
+<script>
+fetch("/api/alerts-data").then(r=>r.json()).then(d=>{
+    const el = document.getElementById("alerts-container");
+    if(!d.alerts || !d.alerts.length){ el.innerHTML='<p class="empty-state"><i class="fas fa-check-circle"></i> No high-risk customers detected!</p>'; return; }
+    el.innerHTML = `<p class="alert-count"><strong>${d.alerts.length}</strong> high-risk customers requiring immediate attention</p>
+    <div class="table-container"><table class="data-table"><thead><tr><th>Customer</th><th>Probability</th><th>Monthly</th><th>Revenue at Risk</th><th>Contract</th><th>Action</th><th></th></tr></thead><tbody>`+
+    d.alerts.map(a=>`<tr><td><strong>${a.name}</strong></td><td><span class="badge badge-high">${a.probability}%</span></td><td>$${a.monthly}</td><td class="text-danger">$${a.revenue_impact}</td><td>${a.contract}</td><td class="text-small">${a.action}</td><td><a href="/customer/${a.id}" class="btn-icon"><i class="fas fa-eye"></i></a></td></tr>`).join("")+
+    `</tbody></table></div>`;
+});
+</script>
+{% endblock %}

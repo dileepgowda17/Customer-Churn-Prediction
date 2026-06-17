@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header"><h1><i class="fas fa-scale-balanced"></i> Model Comparison</h1></div>
+<div class="card">
+    <p>Train and compare multiple ML models using the same 11 features. The original model.pkl is <strong>never modified</strong>.</p>
+    <button id="train-btn" class="btn btn-primary" onclick="trainModels()"><i class="fas fa-play"></i> Train & Compare Models</button>
+    <div id="train-status" style="margin-top:15px"></div>
+</div>
+<div class="grid-2">
+    <div class="card"><h3>Accuracy Comparison</h3><div class="chart-wrap"><canvas id="accChart"></canvas></div></div>
+    <div class="card"><h3>Detailed Metrics</h3><div id="metrics-table"></div></div>
+</div>
+<script>
+function trainModels(){
+    const btn=document.getElementById("train-btn"); btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Training...';
+    document.getElementById("train-status").innerHTML='<p>Training Logistic Regression, Random Forest, and Decision Tree...</p>';
+    fetch("/api/train-models",{method:"POST"}).then(r=>r.json()).then(d=>{
+        btn.disabled=false; btn.innerHTML='<i class="fas fa-play"></i> Train & Compare Models';
+        if(d.status==="error"){document.getElementById("train-status").innerHTML=`<div class="flash-msg error">${d.message}</div>`;return;}
+        document.getElementById("train-status").innerHTML='<div class="flash-msg success"><i class="fas fa-check"></i> Training complete! Models saved.</div>';
+        const r=d.results;
+        new Chart(document.getElementById("accChart"),{type:"bar",data:{labels:r.map(m=>m.name),datasets:[{label:"Accuracy",data:r.map(m=>m.accuracy),backgroundColor:["#3b82f6","#8b5cf6","#16a34a","#f59e0b"],borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{color:"#94a3b8"},grid:{display:false}},y:{ticks:{color:"#94a3b8"},grid:{color:"#1e293b"},min:0,max:100}},plugins:{legend:{display:false}}}});
+        document.getElementById("metrics-table").innerHTML=`<table class="data-table"><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>`+r.map(m=>`<tr><td><strong>${m.name}</strong></td><td>${m.accuracy}%</td><td>${m.precision}%</td><td>${m.recall}%</td><td>${m.f1}%</td></tr>`).join("")+`</tbody></table>`;
+    }).catch(e=>{btn.disabled=false; btn.innerHTML='<i class="fas fa-play"></i> Train & Compare'; document.getElementById("train-status").innerHTML=`<div class="flash-msg error">${e}</div>`;});
+}
+</script>
+{% endblock %}

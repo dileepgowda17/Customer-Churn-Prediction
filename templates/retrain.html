@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header"><h1><i class="fas fa-rotate"></i> Retrain System</h1></div>
+<div class="card">
+    <h3>Upload Dataset & Train New Model</h3>
+    <p>Upload a CSV with the same columns as churn.csv. A <strong>new versioned model</strong> will be saved — the original model.pkl is never overwritten.</p>
+    <form id="retrain-form" enctype="multipart/form-data">
+        <div class="upload-zone"><i class="fas fa-cloud-arrow-up"></i><p>Upload training CSV</p><input type="file" name="file" accept=".csv" required></div>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-cogs"></i> Train New Model</button>
+    </form>
+    <div id="retrain-status" style="margin-top:15px"></div>
+</div>
+<script>
+document.getElementById("retrain-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    const fd=new FormData(this); const st=document.getElementById("retrain-status");
+    st.innerHTML='<p><i class="fas fa-spinner fa-spin"></i> Training in progress...</p>';
+    fetch("/api/retrain",{method:"POST",body:fd}).then(r=>r.json()).then(d=>{
+        if(d.status==="success") st.innerHTML=`<div class="flash-msg success"><i class="fas fa-check"></i> Model trained! Accuracy: ${d.accuracy}% | Samples: ${d.samples} | Saved: ${d.filename}</div>`;
+        else st.innerHTML=`<div class="flash-msg error">${d.message}</div>`;
+    }).catch(e=>st.innerHTML=`<div class="flash-msg error">${e}</div>`);
+});
+</script>
+{% endblock %}

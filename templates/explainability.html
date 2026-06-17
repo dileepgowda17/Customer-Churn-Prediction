@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header"><h1><i class="fas fa-lightbulb"></i> Explainable AI</h1></div>
+<div class="card">
+    <h3>How the Model Makes Decisions</h3>
+    <p>Feature importance scores extracted directly from the original Random Forest model. No modification was made to the model.</p>
+    <div class="chart-wrap-lg"><canvas id="explainChart"></canvas></div>
+</div>
+<div class="card">
+    <h3><i class="fas fa-book"></i> Feature Descriptions</h3>
+    <div class="detail-grid">
+        <div class="detail-item"><span class="detail-label">Monthly Charge</span><span>Higher charges increase churn risk</span></div>
+        <div class="detail-item"><span class="detail-label">Tenure in Months</span><span>Longer tenure reduces churn likelihood</span></div>
+        <div class="detail-item"><span class="detail-label">Age</span><span>Age correlates with service preferences</span></div>
+        <div class="detail-item"><span class="detail-label">Contract Type</span><span>Month-to-month contracts have highest churn</span></div>
+        <div class="detail-item"><span class="detail-label">Internet Service</span><span>Internet customers show different patterns</span></div>
+        <div class="detail-item"><span class="detail-label">Gender</span><span>Minor factor in churn prediction</span></div>
+    </div>
+</div>
+<script>
+fetch("/api/analytics-data").then(r=>r.json()).then(d=>{
+    if(d.importance){
+        new Chart(document.getElementById("explainChart"),{type:"bar",data:{
+            labels:d.importance.map(i=>i.feature),
+            datasets:[{label:"Importance",data:d.importance.map(i=>i.score),
+            backgroundColor:d.importance.map((_,i)=>`hsl(${200+i*12},75%,${50+i*2}%)`),borderRadius:8}]
+        },options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{x:{ticks:{color:"#94a3b8"},grid:{color:"#1e293b"}},y:{ticks:{color:"#94a3b8"},grid:{display:false}}}}});
+    }
+});
+</script>
+{% endblock %}

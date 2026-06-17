@@ -1,0 +1,25 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+
+# Database
+database.db
+
+# Uploads
+uploads/
+
+# IDE settings
+.vscode/
+
+# Environment variables
+.env
+
+# Machine learning models
+model.pkl
+model_columns.pkl
+
+*.pkl

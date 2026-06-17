@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-user"></i> {{ c['name'] }}</h1>
+    <a href="/history" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<div class="grid-2">
+    <div class="card" style="border-left:5px solid {{ risk_color }}">
+        <h3>{{ risk_icon }} Risk Assessment</h3>
+        <div class="profile-risk">
+            <span class="risk-big" style="color:{{ risk_color }}">{{ c['probability'] }}%</span>
+            <span class="badge badge-{{ risk_level|lower }}">{{ risk_level }} Risk</span>
+        </div>
+        <div class="risk-bar-container"><div class="risk-bar-fill" style="width:{{ c['probability'] }}%;background:{{ risk_color }}"></div></div>
+        <div class="result-detail"><h4><i class="fas fa-bullhorn"></i> Recommended Action</h4><p>{{ action }}</p></div>
+        <div class="result-detail"><h4><i class="fas fa-dollar-sign"></i> 6-Month Revenue Impact</h4><p class="revenue-impact">${{ revenue_impact }}</p></div>
+    </div>
+    <div class="card">
+        <h3><i class="fas fa-id-card"></i> Customer Details</h3>
+        <div class="detail-grid">
+            <div class="detail-item"><span class="detail-label">Gender</span><span>{{ c['gender'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Age</span><span>{{ c['age'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Senior Citizen</span><span>{{ c['senior'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Married</span><span>{{ c['married'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Dependents</span><span>{{ c['dependents'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Tenure</span><span>{{ c['tenure'] }} months</span></div>
+            <div class="detail-item"><span class="detail-label">Phone Service</span><span>{{ c['phone'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Internet</span><span>{{ c['internet'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Contract</span><span>{{ c['contract'] }}</span></div>
+            <div class="detail-item"><span class="detail-label">Monthly Charge</span><span>${{ c['monthly'] }}</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h3><i class="fas fa-lightbulb"></i> Churn Factors</h3>
+        <div class="reason-list">
+        {% for reason, desc, score in reasons %}
+            <div class="reason-item">
+                <div class="reason-bar" style="width:{{ (score*100)|int }}%;background:{{ risk_color }}"></div>
+                <span class="reason-name">{{ reason }}</span>
+                <span class="reason-desc">{{ desc }}</span>
+            </div>
+        {% endfor %}
+        </div>
+    </div>
+    <div class="card">
+        <h3><i class="fas fa-timeline"></i> Prediction History</h3>
+        <div class="timeline">
+        {% for h in history %}
+            <div class="timeline-item">
+                <div class="timeline-dot" style="background:{% if h['probability'] > 75 %}#dc2626{% elif h['probability'] > 50 %}#f59e0b{% else %}#16a34a{% endif %}"></div>
+                <div class="timeline-content">
+                    <span>{{ h['probability'] }}% — {{ h['result'] }}</span>
+                    <span class="text-muted">{{ h['created_at'] }}</span>
+                </div>
+            </div>
+        {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

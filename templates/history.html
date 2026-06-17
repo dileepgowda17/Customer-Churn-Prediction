@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-clock-rotate-left"></i> Prediction History</h1>
+    <div class="header-actions">
+        <a href="/export/csv" class="btn btn-outline"><i class="fas fa-download"></i> Export CSV</a>
+    </div>
+</div>
+<div class="card">
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr><th>ID</th><th>Name</th><th>Age</th><th>Contract</th><th>Monthly</th><th>Probability</th><th>Risk</th><th>Date</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row['id'] }}</td>
+                    <td><strong>{{ row['name'] }}</strong></td>
+                    <td>{{ row['age'] }}</td>
+                    <td>{{ row['contract'] }}</td>
+                    <td>${{ row['monthly'] }}</td>
+                    <td>
+                        <div class="mini-bar"><div class="mini-fill" style="width:{{ row['probability'] }}%;background:{% if row['probability'] > 75 %}#dc2626{% elif row['probability'] > 50 %}#f59e0b{% else %}#16a34a{% endif %}"></div></div>
+                        {{ row['probability'] }}%
+                    </td>
+                    <td>
+                        {% if row['probability'] > 75 %}
+                        <span class="badge badge-high">High</span>
+                        {% elif row['probability'] > 50 %}
+                        <span class="badge badge-medium">Medium</span>
+                        {% else %}
+                        <span class="badge badge-low">Low</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ row['created_at'] }}</td>
+                    <td><a href="/customer/{{ row['id'] }}" class="btn-icon" title="View Profile"><i class="fas fa-eye"></i></a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

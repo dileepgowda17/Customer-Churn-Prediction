@@ -1,0 +1,133 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="page-header">
+    <h1><i class="fas fa-chart-line"></i> Dashboard</h1>
+    <div class="header-actions">
+        <a href="/export/csv" class="btn btn-outline"><i class="fas fa-download"></i> Export CSV</a>
+        <a href="/export/pdf" class="btn btn-outline"><i class="fas fa-file-alt"></i> Report</a>
+    </div>
+</div>
+
+<div class="kpi-grid" id="kpi-grid"></div>
+
+<div class="card">
+    <h3><i class="fas fa-lightbulb"></i> Business Insights</h3>
+    <div class="insights-grid">
+        <div class="insight-card">
+            <div class="ico"><i class="fas fa-clock"></i></div>
+            <div>
+                <h4>Tenure matters most</h4>
+                <p>Customers with <span class="kw">tenure under 12 months</span> are 3× more likely to churn. Prioritize onboarding programs.</p>
+            </div>
+        </div>
+        <div class="insight-card">
+            <div class="ico"><i class="fas fa-dollar-sign"></i></div>
+            <div>
+                <h4>Pricing sensitivity</h4>
+                <p>High <span class="kw">monthly charges (&gt; ₹70)</span> consistently correlate with elevated churn risk across segments.</p>
+            </div>
+        </div>
+        <div class="insight-card">
+            <div class="ico"><i class="fas fa-file-signature"></i></div>
+            <div>
+                <h4>Lock-in works</h4>
+                <p><span class="kw">Month-to-month contracts</span> show the highest churn — push annual plans with loyalty rewards.</p>
+            </div>
+        </div>
+        <div class="insight-card">
+            <div class="ico"><i class="fas fa-bolt"></i></div>
+            <div>
+                <h4>Act fast on alerts</h4>
+                <p>Reaching out within <span class="kw">48 hours</span> of a high-risk flag improves retention by an estimated 22%.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h3><i class="fas fa-chart-pie"></i> Risk Distribution</h3>
+        <div class="chart-wrap"><canvas id="riskPie"></canvas></div>
+    </div>
+    <div class="card">
+        <h3><i class="fas fa-chart-bar"></i> Contract Breakdown</h3>
+        <div class="chart-wrap"><canvas id="contractBar"></canvas></div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h3><i class="fas fa-chart-area"></i> Monthly Trend</h3>
+        <div class="chart-wrap"><canvas id="trendLine"></canvas></div>
+    </div>
+    <div class="card">
+        <h3><i class="fas fa-bell"></i> High Risk Alerts</h3>
+        <div id="alert-list" class="alert-list"></div>
+    </div>
+</div>
+
+<div class="card">
+    <h3><i class="fas fa-clock"></i> Recent Predictions</h3>
+    <div id="recent-list"></div>
+</div>
+
+<script>
+fetch("/api/dashboard-data").then(r=>r.json()).then(data=>{
+    if(data.error) return;
+    // KPIs
+    const kpis = [
+        {icon:"fa-users",label:"Total Predictions",value:data.total,color:"#3b82f6"},
+        {icon:"fa-triangle-exclamation",label:"High Risk",value:data.high,color:"#dc2626"},
+        {icon:"fa-exclamation",label:"Medium Risk",value:data.medium,color:"#f59e0b"},
+        {icon:"fa-check-circle",label:"Low Risk",value:data.low,color:"#16a34a"},
+        {icon:"fa-percent",label:"Churn Rate",value:data.churn_rate+"%",color:"#8b5cf6"},
+        {icon:"fa-dollar-sign",label:"Revenue at Risk",value:"$"+data.total_risk_revenue.toLocaleString(),color:"#ec4899"}
+    ];
+    document.getElementById("kpi-grid").innerHTML = kpis.map(k=>`
+        <div class="kpi-card" style="border-left:4px solid ${k.color}">
+            <div class="kpi-icon" style="color:${k.color}"><i class="fas ${k.icon}"></i></div>
+            <div class="kpi-value">${k.value}</div>
+            <div class="kpi-label">${k.label}</div>
+        </div>
+    `).join("");
+
+    // Risk Pie
+    new Chart(document.getElementById("riskPie"),{type:"doughnut",data:{labels:["High","Medium","Low"],datasets:[{data:[data.high,data.medium,data.low],backgroundColor:["#dc2626","#f59e0b","#16a34a"],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{color:"#94a3b8"}}}}});
+
+    // Contract Bar
+    if(data.contracts.length){
+        new Chart(document.getElementById("contractBar"),{type:"bar",data:{labels:data.contracts.map(c=>c.label),datasets:[{label:"Count",data:data.contracts.map(c=>c.count),backgroundColor:["#3b82f6","#8b5cf6","#06b6d4"],borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:"#94a3b8"},grid:{display:false}},y:{ticks:{color:"#94a3b8"},grid:{color:"#1e293b"}}}}});
+    }
+
+    // Trend
+    if(data.trend.length){
+        new Chart(document.getElementById("trendLine"),{type:"line",data:{labels:data.trend.map(t=>t.month),datasets:[{label:"Total",data:data.trend.map(t=>t.total),borderColor:"#3b82f6",tension:0.4,fill:false},{label:"Churned",data:data.trend.map(t=>t.churned),borderColor:"#dc2626",tension:0.4,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#94a3b8"}}},scales:{x:{ticks:{color:"#94a3b8"},grid:{display:false}},y:{ticks:{color:"#94a3b8"},grid:{color:"#1e293b"}}}}});
+    }
+
+    // Alerts
+    const al = document.getElementById("alert-list");
+    if(data.alerts.length){
+        al.innerHTML = data.alerts.slice(0,5).map(a=>`
+            <a href="/customer/${a.id}" class="alert-item">
+                <span class="alert-name">${a.name}</span>
+                <span class="badge badge-high">${a.probability}%</span>
+                <span class="alert-revenue">$${(a.monthly*6).toFixed(0)} at risk</span>
+            </a>
+        `).join("");
+    } else { al.innerHTML = '<p class="empty-state">No high-risk customers detected</p>'; }
+
+    // Recent
+    const rl = document.getElementById("recent-list");
+    if(data.recent.length){
+        rl.innerHTML = '<div class="recent-table">'+data.recent.map(r=>`
+            <div class="recent-row">
+                <span>${r.name}</span>
+                <span class="badge ${r.result==='High Risk'?'badge-high':'badge-low'}">${r.result}</span>
+                <span>${r.probability}%</span>
+                <span class="text-muted">${r.date}</span>
+            </div>
+        `).join("")+'</div>';
+    }
+});
+</script>
+{% endblock %}
